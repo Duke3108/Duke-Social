@@ -13,6 +13,7 @@ import twilio from 'twilio';
 import { MailService } from 'modules/mail/mail.service';
 import { User } from 'entities/user.entity';
 import Helper from 'utils/helper';
+import { Response } from 'express';
 
 @Injectable()
 export class AuthService {
@@ -103,23 +104,30 @@ export class AuthService {
     };
   }
 
-  async verifyEmail(token: string) {
+  async verifyEmail(token: string, res: Response) {
     const user = await this.userRepository.findOne({
       where: {
         registerToken: token,
       },
     });
-    if (!user) throw new BadRequestException('Token không hợp lệ');
+    if (!user)
+      return res.redirect(
+        `${process.env.URL_CLIENT}/register/failed?message=Token không hợp lệ`,
+      );
     if (user.registerExpires && user.registerExpires < new Date()) {
       await this.userRepository.delete(user.id);
-      throw new BadRequestException('Token đã hết hạn, vui lòng đăng ký lại');
+      return res.redirect(
+        `${process.env.URL_CLIENT}/register/failed?message=Token đã hết hạn`,
+      );
     }
     await this.userRepository.update(user.id, {
       emailVerified: true,
       registerToken: null,
       registerExpires: null,
     });
-    return { message: 'Xác thực tài khoản thành công' };
+    return res.redirect(
+      `${process.env.URL_CLIENT}/register/success?message=Vui lòng đăng nhập`,
+    );
   }
 
   async login(email: string, password: string) {

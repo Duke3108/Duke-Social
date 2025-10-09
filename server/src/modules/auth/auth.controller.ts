@@ -6,6 +6,7 @@ import {
   Get,
   UseGuards,
   Request,
+  Res,
 } from '@nestjs/common';
 import { AuthService } from './auth.service';
 import { CreateAuthDto } from './dto/create-auth.dto';
@@ -34,8 +35,8 @@ export class AuthController {
 
   @ApiOperation({ summary: 'Xác thực email' })
   @Get('/verify-email/:token')
-  async verifyEmail(@Param('token') token: string) {
-    return await this.authService.verifyEmail(token);
+  async verifyEmail(@Param('token') token: string, @Res() res) {
+    return await this.authService.verifyEmail(token, res);
   }
 
   @ApiOperation({ summary: 'Đăng nhập' })

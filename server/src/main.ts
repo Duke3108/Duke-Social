@@ -12,6 +12,12 @@ async function bootstrap() {
     logger: new CustomLogger(),
   });
 
+  app.enableCors({
+    origin: process.env.CLIENT_URL || 'http://localhost:3000',
+    methods: 'GET,HEAD,PUT,PATCH,POST,DELETE,OPTIONS',
+    credentials: true,
+  });
+
   const logger = new Logger('Duke');
 
   const configService = new ConfigService();
