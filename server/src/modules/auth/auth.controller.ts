@@ -9,7 +9,6 @@ import {
   Res,
 } from '@nestjs/common';
 import { AuthService } from './auth.service';
-import { CreateAuthDto } from './dto/create-auth.dto';
 import { LocalGuard } from 'modules/auth/guards/local.guard';
 import { ApiBody, ApiOperation } from '@nestjs/swagger';
 import {
@@ -17,21 +16,59 @@ import {
   ResetPasswordDto,
   VerifyPhone,
 } from 'modules/auth/dto/login.dto';
+import config from 'config/env.config';
+import { OAuth2Request } from 'modules/auth/dto/request';
+import z from 'zod';
+import { ZodValidationPipe } from 'common/decorators/zodValidationPipe';
+import { RegisterSchema } from 'common/schema/register.schema';
 
 @Controller('auth')
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
-  @ApiOperation({ summary: 'Đăng ký tài khoản' })
-  @Post('/register')
-  async register(@Body() createAuthDto: CreateAuthDto) {
-    return await this.authService.register(createAuthDto);
+  //oauth2 test
+  @Get('redirect')
+  redirect() {
+    const OAUTH2_API_URL = config().OAUTH2_API_URL || '';
+    const CLIENT_ID = config().OAUTH2_CLIENT_ID;
+    const REDIRECT_URI = config().OAUTH2_REDIRECT_URI || '';
+    const STATE = Math.random().toString(36).substring(2, 15);
+    const scope = 'openid';
+
+    const authUrl = `${OAUTH2_API_URL}/oauth2/auth?client_id=${CLIENT_ID}&redirect_uri=${encodeURIComponent(REDIRECT_URI)}&response_type=code&scope=${encodeURIComponent(scope)}&state=${STATE}`;
+    return authUrl;
   }
 
-  // @Post('/verify-email/:token')
-  // async verifyEmail(@Param('token') token: string) {
-  //   return await this.authService.verifyEmail(token);
-  // }
+  @Post('verify-oauth2')
+  @ApiBody({ type: OAuth2Request })
+  async verifyOAuth2(@Body() body: OAuth2Request) {
+    return await this.authService.verifyOAuth2(body);
+  }
+
+  @Post('updateRefreshToken')
+  async updateRefreshToken(@Body() body: { refreshToken: string }) {
+    return await this.authService.updateRefreshToken(body.refreshToken);
+  }
+
+  @Post('refreshAccessToken')
+  async refreshAccessToken(@Body() body: { refreshToken: string }, @Res() res) {
+    return await this.authService.refreshAccessToken(body.refreshToken, res);
+  }
+
+  @Post('getUserInfo')
+  async getUserInfo(@Body() body: { refreshToken: string }) {
+    return await this.authService.getProfileFromToken(body.refreshToken);
+  }
+
+  //basic auth
+  @ApiOperation({ summary: 'Đăng ký tài khoản' })
+  @Post('/register')
+  async register(
+    @Body(new ZodValidationPipe(RegisterSchema))
+    createAuthDto: z.infer<typeof RegisterSchema>,
+  ) {
+    return await this.authService.register(createAuthDto);
+  }
 
   @ApiOperation({ summary: 'Xác thực email' })
   @Get('/verify-email/:token')

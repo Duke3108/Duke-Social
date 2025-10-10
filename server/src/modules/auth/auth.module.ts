@@ -8,13 +8,23 @@ import { LocalGuard } from 'modules/auth/guards/local.guard';
 import { LocalStrategy } from 'modules/auth/strategies/local.strategy';
 import { JwtStrategy } from 'modules/auth/strategies/jwt.strategy';
 import { MailModule } from 'modules/mail/mail.module';
+import { PassportModule } from '@nestjs/passport';
+import { OAuth2Service } from 'modules/auth/oauth2.service';
 
 @Module({
   controllers: [AuthController],
-  providers: [AuthService, JwtGuard, LocalGuard, LocalStrategy, JwtStrategy],
+  providers: [
+    AuthService,
+    JwtGuard,
+    LocalGuard,
+    LocalStrategy,
+    JwtStrategy,
+    OAuth2Service,
+  ],
   imports: [
     UserModule,
     MailModule,
+    PassportModule,
     JwtModule.register({
       global: true,
       secret: process.env.JWT_ACCESS_KEY,
