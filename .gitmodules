@@ -1,0 +1,3 @@
+[submodule "client"]
+	path = client
+	url = https://github.com/Duke3108/Duke-Social-Client.git
