@@ -10,7 +10,6 @@ import { JwtStrategy } from 'modules/auth/strategies/jwt.strategy';
 import { MailModule } from 'modules/mail/mail.module';
 import { PassportModule } from '@nestjs/passport';
 import { OAuth2Service } from 'modules/auth/oauth2.service';
-import { ConfigModule } from '@nestjs/config';
 
 @Module({
   controllers: [AuthController],
@@ -26,9 +25,6 @@ import { ConfigModule } from '@nestjs/config';
     UserModule,
     MailModule,
     PassportModule,
-    ConfigModule.forRoot({
-      isGlobal: true,
-    }),
     JwtModule.register({
       global: true,
       secret: process.env.JWT_ACCESS_TOKEN,
