@@ -12,6 +12,7 @@ import { PostModule } from 'modules/post/post.module';
 import { CommentModule } from 'modules/comment/comment.module';
 import cloudinaryConfig from 'config/cloudinary.config';
 import config from 'config/env.config';
+import test from 'config/test-database.config';
 
 @Module({
   imports: [
@@ -19,7 +20,7 @@ import config from 'config/env.config';
     AuthModule,
     ConfigModule.forRoot({
       isGlobal: true,
-      load: [typeorm, cloudinaryConfig, config],
+      load: [typeorm, cloudinaryConfig, config, test],
     }),
     TypeOrmModule.forRootAsync({
       inject: [ConfigService],

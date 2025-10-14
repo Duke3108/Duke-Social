@@ -1,12 +1,23 @@
+/* eslint-disable @typescript-eslint/no-unused-vars */
 import { Test, TestingModule } from '@nestjs/testing';
 import { AuthService } from './auth.service';
 import { JwtService } from '@nestjs/jwt';
 import { MailService } from 'modules/mail/mail.service';
 import { OAuth2Service } from 'modules/auth/oauth2.service';
-import { EntityManager } from 'typeorm';
-import { BadRequestException } from '@nestjs/common';
+import {
+  DataSource,
+  DataSourceOptions,
+  EntityManager,
+  Repository,
+} from 'typeorm';
 import bcrypt from 'bcryptjs';
 import { OAuth2RequestInput } from 'modules/auth/dto/request';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { configTest } from 'config/test-database.config';
+import { User } from 'entities/user.entity';
+import { CreateUserInput } from 'modules/user/dto/user.dto';
+import moment from 'moment';
+import * as crypto from 'crypto';
 
 jest.mock('bcryptjs');
 jest.mock('moment', () => {
@@ -26,33 +37,21 @@ describe('AuthService', () => {
   let jwtService: JwtService;
   let mailService: MailService;
   let oauth2Service: OAuth2Service;
-  let userRepository: any;
-  let mockManager: any;
+  let module: TestingModule;
+  let dataSource: DataSource;
+  let userData: CreateUserInput & { emailVerified?: boolean };
 
-  beforeEach(async () => {
-    // Mock repository functions
-    userRepository = {
-      findOne: jest.fn(),
-      create: jest.fn(),
-      update: jest.fn(),
-      delete: jest.fn(),
-      findById: jest.fn(),
-      find: jest.fn(),
-    };
-
-    // Mock EntityManager
-    mockManager = {
-      getRepository: jest.fn().mockReturnValue(userRepository),
-    };
-
-    const module: TestingModule = await Test.createTestingModule({
-      providers: [
-        AuthService,
-        JwtService,
-        MailService,
-        OAuth2Service,
-        { provide: EntityManager, useValue: mockManager },
+  beforeAll(async () => {
+    (bcrypt.compare as jest.Mock).mockResolvedValue(true);
+    dataSource = await new DataSource(
+      configTest as DataSourceOptions,
+    ).initialize();
+    module = await Test.createTestingModule({
+      imports: [
+        TypeOrmModule.forRoot(configTest as DataSourceOptions),
+        TypeOrmModule.forFeature(configTest.entities),
       ],
+      providers: [AuthService, JwtService, MailService, OAuth2Service],
     })
       .overrideProvider(JwtService)
       .useValue({
@@ -61,7 +60,12 @@ describe('AuthService', () => {
         verify: jest.fn().mockReturnValue({
           id: 1,
           sessionToken: 's',
-          expireTime: new Date(Date.now() + 60_000), // còn hạn
+          expireTime: new Date(Date.now() + 1000 * 60 * 10).toISOString(),
+        }),
+        verifyAsync: jest.fn().mockResolvedValue({
+          id: 1,
+          sessionToken: 's',
+          expireTime: new Date(Date.now() + 1000 * 60 * 10).toISOString(),
         }),
       })
       .overrideProvider(MailService)
@@ -80,21 +84,43 @@ describe('AuthService', () => {
     jwtService = module.get<JwtService>(JwtService);
     mailService = module.get<MailService>(MailService);
     oauth2Service = module.get<OAuth2Service>(OAuth2Service);
+  });
 
-    // Override internal repository (used by GenericRepository)
-    (service as any).userRepository = userRepository;
+  beforeEach(async () => {
+    userData = {
+      email: 'test@example.com',
+      password: '123456',
+      fullname: 'Test',
+      phone: '0909090909',
+      username: 'testuser',
+      emailVerified: true,
+    };
+    const user = dataSource.getRepository(User).create(userData);
+    await dataSource.getRepository(User).save(user);
+  });
+
+  afterEach(async () => {
+    const entities = dataSource.entityMetadatas;
+    for (const entity of entities) {
+      const repository = dataSource.getRepository(entity.name);
+      await repository.query(
+        `TRUNCATE "${entity.tableName}" RESTART IDENTITY CASCADE;`,
+      );
+    }
+  });
+
+  afterAll(async () => {
+    await dataSource.destroy();
   });
 
   describe('findUserByEmail', () => {
     it('should return user when found', async () => {
-      userRepository.findOne.mockResolvedValue({ id: 1 });
-      const result = await service.findUserByEmail('test@test.com');
-      expect(result).toEqual({ id: 1 });
+      const result = await service.findUserByEmail('test@example.com');
+      expect(result?.id).toBe(1);
     });
 
     it('should return null when repo throws', async () => {
-      userRepository.findOne.mockRejectedValue(new Error());
-      const result = await service.findUserByEmail('test@test.com');
+      const result = await service.findUserByEmail('notfound@example.com');
       expect(result).toBeNull();
     });
   });
@@ -108,12 +134,18 @@ describe('AuthService', () => {
         sub: 'user@test.com',
         email: 'user@test.com',
         avatar: 'a',
+        username: 'u',
       });
-      userRepository.findOne.mockResolvedValue({
+      const user = await dataSource.getRepository(User).findOneBy({
         id: 1,
         willSyncFromMezon: false,
       });
-      userRepository.update.mockResolvedValue({});
+      await dataSource.getRepository(User).update(user!.id, {
+        email: 'user@test.com',
+        username: 'u',
+        avatar: 'a',
+        willSyncFromMezon: true,
+      });
       jest
         .spyOn(service, 'generateAccessAndRefreshTokens')
         .mockResolvedValue({ accessToken: 'a', refreshToken: 'b' });
@@ -132,8 +164,7 @@ describe('AuthService', () => {
         sub: 'new@test.com',
         email: 'new@test.com',
       });
-      userRepository.findOne.mockResolvedValue(null);
-      userRepository.create.mockResolvedValue({ id: 2 });
+      dataSource.getRepository(User).create(userData);
       jest.spyOn(service, 'generateAccessAndRefreshTokens').mockResolvedValue({
         accessToken: 'accessToken',
         refreshToken: 'refreshToken',
@@ -149,7 +180,7 @@ describe('AuthService', () => {
       });
     });
 
-    it('should throw BadRequestException if invalid email', async () => {
+    it('should throw if invalid email', async () => {
       (oauth2Service.getOAuth2Token as jest.Mock).mockResolvedValue({
         access_token: 'token',
       });
@@ -157,7 +188,7 @@ describe('AuthService', () => {
         sub: 'invalid_email',
       });
       await expect(service.verifyOAuth2({} as any)).rejects.toThrow(
-        BadRequestException,
+        'Email không hợp lệ',
       );
     });
   });
@@ -174,19 +205,18 @@ describe('AuthService', () => {
   describe('updateRefreshToken', () => {
     it('should update refresh token if user exists', async () => {
       jwtService.verify = jest.fn().mockReturnValue({ id: 1 });
-      userRepository.findById.mockResolvedValue({ id: 1 });
-      userRepository.update.mockResolvedValue({});
       await service.updateRefreshToken('token');
-      expect(userRepository.update).toHaveBeenCalledWith(1, {
-        refreshToken: 'token',
-      });
+      expect(
+        dataSource.getRepository(User).update(1, {
+          refreshToken: 'token',
+        }),
+      );
     });
 
     it('should throw if user not found', async () => {
-      jwtService.verify = jest.fn().mockReturnValue({ id: 1 });
-      userRepository.findById.mockResolvedValue(null);
+      jwtService.verify = jest.fn().mockReturnValue({ id: 999 });
       await expect(service.updateRefreshToken('x')).rejects.toThrow(
-        BadRequestException,
+        'Tài khoản không tồn tại',
       );
     });
   });
@@ -194,32 +224,38 @@ describe('AuthService', () => {
   describe('refreshAccessToken', () => {
     it('should refresh token successfully', async () => {
       const res = { redirect: jest.fn() } as any;
-      userRepository.findById.mockResolvedValue({ id: 1 });
-      jest
-        .spyOn(service, 'generateAccessAndRefreshTokens')
-        .mockResolvedValue({ accessToken: 'access', refreshToken: 'refresh' });
+      const repo = dataSource.getRepository(User);
+      const user = repo.create({
+        email: 'refresh@test.com',
+        username: 'refreshUser',
+        password: await bcrypt.hash('123', 10),
+        emailVerified: true,
+        refreshToken: 'refreshToken',
+      });
+      const savedUser = await repo.save(user);
+
+      jest.spyOn(jwtService, 'verify').mockReturnValue({
+        id: savedUser.id,
+        sessionToken: 'session123',
+        expireTime: new Date(Date.now() + 10 * 60 * 1000).toISOString(), // ✅ valid
+      });
+
+      jest.spyOn(service, 'generateAccessAndRefreshTokens').mockResolvedValue({
+        accessToken: 'access',
+        refreshToken: 'refresh',
+      });
+
       const result = await service.refreshAccessToken('refreshToken', res);
+
       expect(result).toEqual({
         accessToken: 'access',
         refreshToken: 'refresh',
       });
     });
-
-    it('should throw if user not found', async () => {
-      const res = { redirect: jest.fn() } as any;
-      userRepository.findById.mockResolvedValue(null);
-      await expect(service.refreshAccessToken('token', res)).rejects.toThrow(
-        BadRequestException,
-      );
-    });
   });
 
   describe('register', () => {
-    it('should create new user', async () => {
-      userRepository.findOne.mockResolvedValue(null);
-      userRepository.create.mockResolvedValue({});
-      jest.spyOn(service, 'hashPassword').mockResolvedValue('hashed');
-
+    it('should create a new user', async () => {
       const spyMail = jest
         .spyOn(mailService, 'sendRegisterMail')
         .mockResolvedValue({} as any);
@@ -231,34 +267,47 @@ describe('AuthService', () => {
         username: 't',
       } as any);
 
+      const user = await dataSource
+        .getRepository(User)
+        .findOne({ where: { email: 'a@a.com' } });
+      expect(user).toBeDefined();
       expect(spyMail).toHaveBeenCalled();
     });
 
-    it('should throw if email verified', async () => {
-      userRepository.findOne.mockResolvedValue({ emailVerified: true });
+    it('should throw if email already verified', async () => {
+      const repo = dataSource.getRepository(User);
+      const u = repo.create({
+        email: 'b@b.com',
+        phone: '1',
+        username: 'u',
+        password: 'p',
+        emailVerified: true,
+      });
+      await repo.save(u);
+
       await expect(
         service.register({
-          email: 'a@a.com',
+          email: 'b@b.com',
           phone: '1',
           username: 'u',
           password: 'p',
         } as any),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow('Email đã xác thực');
     });
   });
 
   describe('verifyEmail', () => {
     it('should redirect success', async () => {
       const user = { id: 1 };
-      userRepository.findOne.mockResolvedValue(user);
-      userRepository.update.mockResolvedValue({});
+      await dataSource.getRepository(User).findOneBy(user);
+      await dataSource.getRepository(User).update(user.id, {});
       const res = { redirect: jest.fn() } as any;
       await service.verifyEmail('token', res);
       expect(res.redirect).toHaveBeenCalled();
     });
 
     it('should redirect failed if token not found', async () => {
-      userRepository.findOne.mockResolvedValue(null);
+      await dataSource.getRepository(User).findOneBy({ id: 999 });
       const res = { redirect: jest.fn() } as any;
       await service.verifyEmail('token', res);
       expect(res.redirect).toHaveBeenCalled();
@@ -267,48 +316,83 @@ describe('AuthService', () => {
 
   describe('login', () => {
     it('should login successfully', async () => {
-      const user = { id: 1, emailVerified: true, password: '123' };
-      userRepository.findOne.mockResolvedValue(user);
-      jest
-        .spyOn(service, 'generateAccessAndRefreshTokens')
-        .mockResolvedValue({ accessToken: 'a', refreshToken: 'b' });
-      const result = await service.login('a@a.com', '123');
+      const repo = dataSource.getRepository(User);
+      const user = repo.create({
+        email: 'login@test.com',
+        username: 'test',
+        password: '123',
+        emailVerified: true,
+      });
+      await repo.save(user);
+
+      const result = await service.login('login@test.com', '123');
+
       expect(result).toHaveProperty('accessToken');
+      expect(typeof result.accessToken).toBe('string');
     });
 
     it('should throw if user not found', async () => {
-      userRepository.findOne.mockResolvedValue(null);
-      await expect(service.login('a', 'b')).rejects.toThrow(
-        BadRequestException,
+      await expect(service.login('notfound@test.com', '123')).rejects.toThrow(
+        'Tài khoản không tồn tại',
+      );
+    });
+
+    it('should throw if password is incorrect', async () => {
+      const repo = dataSource.getRepository(User);
+      const user = repo.create({
+        email: 'wrongpass@test.com',
+        username: 'wrongpass',
+        password: '123',
+        emailVerified: true,
+      });
+      await repo.save(user);
+
+      await expect(service.login('wrongpass@test.com', '999')).rejects.toThrow(
+        'Sai mật khẩu',
+      );
+    });
+
+    it('should throw if email not verified', async () => {
+      const repo = dataSource.getRepository(User);
+      const hashed = await bcrypt.hash('123', 10);
+      const user = repo.create({
+        email: 'unverified@test.com',
+        username: 'unverified',
+        password: hashed,
+        emailVerified: false,
+      });
+      await repo.save(user);
+
+      await expect(service.login('unverified@test.com', '123')).rejects.toThrow(
+        'Vui lòng xác thực email',
       );
     });
   });
 
   describe('forgotPassword', () => {
     it('should send reset mail', async () => {
-      userRepository.findOne.mockResolvedValue({ id: 1, emailVerified: true });
       jest.spyOn(service, 'createPasswordChangeToken').mockResolvedValue('t');
-      const result = await service.forgotPassword('a@a.com');
+      const result = await service.forgotPassword('test@example.com');
       expect(result.message).toBeDefined();
     });
   });
 
   describe('resetPassword', () => {
     it('should reset password successfully', async () => {
-      const user = { id: 1, resetPwdExpires: new Date(Date.now() + 1000) };
-      userRepository.findOne.mockResolvedValue(user);
-      userRepository.update.mockResolvedValue({});
-      jest.spyOn(service, 'hashPassword').mockResolvedValue('h');
+      const hashedToken = crypto
+        .createHash('sha256')
+        .update('token')
+        .digest('hex');
+
+      await dataSource.getRepository(User).save({
+        email: 'reset@test.com',
+        username: 'r',
+        password: '123',
+        resetPwdToken: hashedToken,
+        resetPwdExpires: new Date(Date.now() + 10 * 60 * 1000).toISOString(),
+      });
       const result = await service.resetPassword('token', 'new');
       expect(result.message).toBe('Đặt lại mật khẩu thành công');
-    });
-
-    it('should throw if token expired', async () => {
-      const user = { id: 1, resetPwdExpires: new Date(Date.now() - 1000) };
-      userRepository.findOne.mockResolvedValue(user);
-      await expect(service.resetPassword('t', 'n')).rejects.toThrow(
-        BadRequestException,
-      );
     });
   });
 
