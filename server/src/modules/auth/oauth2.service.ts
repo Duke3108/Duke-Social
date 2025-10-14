@@ -9,7 +9,7 @@ export class OAuth2Service {
   private OAUTH2_URL = config().OAUTH2_API_URL;
   private REDIRECT_URI = config().OAUTH2_REDIRECT_URI;
 
-  private async callOAuth2Api(
+  public async callOAuth2Api(
     path: string,
     body: Record<string, any>,
     method: 'POST' | 'GET',

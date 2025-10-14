@@ -1,0 +1,31 @@
+// Jest Snapshot v1, https://jestjs.io/docs/snapshot-testing
+
+exports[`UserService activateUser should restore user successfully 1`] = `
+{
+  "message": "Đã mở khóa tài khoản",
+}
+`;
+
+exports[`UserService blockUser should soft delete user successfully 1`] = `
+{
+  "message": "Đã khóa tài khoản",
+}
+`;
+
+exports[`UserService createUser should create user if valid 1`] = `
+{
+  "email": "test@example.com",
+  "fullname": "Test",
+  "id": 99,
+  "password": "123456",
+  "phone": "0909090909",
+  "username": "testuser",
+}
+`;
+
+exports[`UserService updateProfile should update if valid 1`] = `
+{
+  "fullname": "Tuoc",
+  "id": 1,
+}
+`;
