@@ -10,10 +10,15 @@ import {
   Query,
 } from '@nestjs/common';
 import { PostCategoryService } from './post-category.service';
-import { CreatePostCategoryDto } from './dto/create-post-category.dto';
-import { UpdatePostCategoryDto } from './dto/update-post-category.dto';
+import {
+  CreatePostCategoryDto,
+  UpdatePostCategoryDto,
+  type UpdatePostCategoryInput,
+  type CreatePostCategoryInput,
+} from './dto/postCategory.dto';
 import { ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import { JwtGuard } from 'modules/auth/guards/jwt.guard';
+import { ZodValidationPipe } from 'common/decorators/zodValidationPipe';
 
 @Controller('post-category')
 export class PostCategoryController {
@@ -23,7 +28,10 @@ export class PostCategoryController {
   @Post()
   @ApiBearerAuth()
   @UseGuards(JwtGuard)
-  create(@Body() createPostCategoryDto: CreatePostCategoryDto) {
+  create(
+    @Body(new ZodValidationPipe(CreatePostCategoryDto))
+    createPostCategoryDto: CreatePostCategoryInput,
+  ) {
     return this.postCategoryService.create(createPostCategoryDto);
   }
 
@@ -40,7 +48,8 @@ export class PostCategoryController {
   @Patch(':id')
   update(
     @Param('id') id: number,
-    @Body() updatePostCategoryDto: UpdatePostCategoryDto,
+    @Body(new ZodValidationPipe(UpdatePostCategoryDto))
+    updatePostCategoryDto: UpdatePostCategoryInput,
   ) {
     return this.postCategoryService.update(id, updatePostCategoryDto);
   }

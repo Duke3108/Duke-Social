@@ -11,10 +11,10 @@ import {
   BadRequestException,
 } from '@nestjs/common';
 import { UserService } from './user.service';
-import { CreateUserDto } from './dto/create-user.dto';
-import { UpdateUserDto } from './dto/update-user.dto';
+import { CreateUserDto, type CreateUserInput } from './dto/user.dto';
 import { JwtGuard } from 'modules/auth/guards/jwt.guard';
 import { ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
+import { ZodValidationPipe } from 'common/decorators/zodValidationPipe';
 
 @Controller('user')
 export class UserController {
@@ -24,7 +24,10 @@ export class UserController {
   @Post()
   @ApiBearerAuth()
   @UseGuards(JwtGuard)
-  create(@Body() createUserDto: CreateUserDto, @Request() req) {
+  create(
+    @Body(new ZodValidationPipe(CreateUserDto)) createUserDto: CreateUserInput,
+    @Request() req,
+  ) {
     return this.userService.createUser(createUserDto, req);
   }
 
@@ -64,7 +67,10 @@ export class UserController {
   @ApiOperation({ summary: 'Cập nhật thông tin cá nhân' })
   @Patch()
   @UseGuards(JwtGuard)
-  updateProfile(@Request() req, @Body() updateUserDto: UpdateUserDto) {
+  updateProfile(
+    @Request() req,
+    @Body() updateUserDto: Partial<CreateUserInput>,
+  ) {
     return this.userService.updateProfile(req.user.id, updateUserDto);
   }
 
@@ -74,7 +80,7 @@ export class UserController {
   @UseGuards(JwtGuard)
   updateByAdmin(
     @Param('id') id: number,
-    @Body() updateUserDto: UpdateUserDto,
+    @Body() updateUserDto: Partial<CreateUserInput>,
     @Request() req,
   ) {
     if (req.user.role !== '3108') {

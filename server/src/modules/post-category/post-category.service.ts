@@ -1,6 +1,8 @@
 import { Injectable } from '@nestjs/common';
-import { CreatePostCategoryDto } from './dto/create-post-category.dto';
-import { UpdatePostCategoryDto } from './dto/update-post-category.dto';
+import {
+  CreatePostCategoryInput,
+  UpdatePostCategoryInput,
+} from './dto/postCategory.dto';
 import { GenericRepository } from '../../repositories/genericRepository';
 import { PostCategory } from '../../entities/post_category.entity';
 import { EntityManager } from 'typeorm';
@@ -15,7 +17,11 @@ export class PostCategoryService {
     this.postCategoryRepository = new GenericRepository(PostCategory, manager);
   }
 
-  async create(createPostCategoryDto: CreatePostCategoryDto) {
+  async create(createPostCategoryDto: CreatePostCategoryInput) {
+    const exsistingCategory = await this.postCategoryRepository.findOne({
+      where: { name: createPostCategoryDto.name },
+    });
+    if (exsistingCategory) throw new Error('Category already exists');
     return await this.postCategoryRepository.create({
       ...createPostCategoryDto,
       slug: Helper.makeSlugFromString(createPostCategoryDto.name),
@@ -30,7 +36,11 @@ export class PostCategoryService {
     return await this.postCategoryRepository.findById(id);
   }
 
-  async update(id: number, updatePostCategoryDto: UpdatePostCategoryDto) {
+  async update(id: number, updatePostCategoryDto: UpdatePostCategoryInput) {
+    const exsistingCategory = await this.postCategoryRepository.findOne({
+      where: { name: updatePostCategoryDto.name },
+    });
+    if (exsistingCategory) throw new Error('Category already exists');
     return await this.postCategoryRepository.update(id, {
       ...updatePostCategoryDto,
       slug: Helper.makeSlugFromString(updatePostCategoryDto.name!),

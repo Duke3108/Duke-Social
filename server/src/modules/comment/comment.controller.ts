@@ -10,10 +10,15 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { CommentService } from './comment.service';
-import { CreateCommentDto } from './dto/create-comment.dto';
-import { UpdateCommentDto } from './dto/update-comment.dto';
+import {
+  CreateCommentDto,
+  UpdateCommentDto,
+  type UpdateCommentInput,
+  type CreateCommentInput,
+} from './dto/comment.dto';
 import { JwtGuard } from 'modules/auth/guards/jwt.guard';
 import { ApiBearerAuth } from '@nestjs/swagger';
+import { ZodValidationPipe } from 'common/decorators/zodValidationPipe';
 
 @Controller('comment')
 export class CommentController {
@@ -23,7 +28,8 @@ export class CommentController {
   @UseGuards(JwtGuard)
   @Post(':postId')
   create(
-    @Body() createCommentDto: CreateCommentDto,
+    @Body(new ZodValidationPipe(CreateCommentDto))
+    createCommentDto: CreateCommentInput,
     @Req() req,
     @Param('postId') postId: number,
   ) {
@@ -41,7 +47,11 @@ export class CommentController {
   }
 
   @Patch(':id')
-  update(@Param('id') id: number, @Body() updateCommentDto: UpdateCommentDto) {
+  update(
+    @Param('id') id: number,
+    @Body(new ZodValidationPipe(UpdateCommentDto))
+    updateCommentDto: UpdateCommentInput,
+  ) {
     return this.commentService.update(id, updateCommentDto);
   }
 

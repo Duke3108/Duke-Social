@@ -1,19 +1,27 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
-import { CreateAuthDto } from './dto/create-auth.dto';
 import { EntityManager } from 'typeorm';
 import { GenericRepository } from 'repositories/genericRepository';
 import brcypt from 'bcryptjs';
 import crypto from 'crypto';
-import { generateAccessToken, generateRefreshToken } from 'utils/jwt';
 import makeToken from 'uniqid';
-import jwt from 'jsonwebtoken';
+import { JwtPayload } from 'jsonwebtoken';
 import { JwtService } from '@nestjs/jwt';
 import otpGenerator from 'otp-generator';
 import twilio from 'twilio';
 import { MailService } from 'modules/mail/mail.service';
 import { User } from 'entities/user.entity';
 import Helper from 'utils/helper';
+import moment from 'moment';
 import { Response } from 'express';
+import { OAuth2Service } from 'modules/auth/oauth2.service';
+import {
+  OAuth2TokenResponse,
+  OAuth2UserInfoResponse,
+} from 'common/types/OAuth2.types';
+import { isEmail } from 'class-validator';
+import config from 'config/env.config';
+import { RegisterInput } from 'modules/auth/dto/login.dto';
+import { OAuth2RequestInput } from 'modules/auth/dto/request';
 
 @Injectable()
 export class AuthService {
@@ -22,10 +30,187 @@ export class AuthService {
     manager: EntityManager,
     private readonly jwtService: JwtService,
     private readonly mailService: MailService,
+    private readonly oauth2Service: OAuth2Service,
   ) {
     this.userRepository = new GenericRepository(User, manager);
   }
 
+  //OAuth2 test
+  async findUserByEmail(email: string): Promise<User | null> {
+    try {
+      const user = await this.userRepository.findOne({
+        where: {
+          email: email,
+        },
+        withDeleted: false,
+      });
+      return user;
+    } catch {
+      return null;
+    }
+  }
+
+  async verifyOAuth2(payload: OAuth2RequestInput) {
+    try {
+      const data: OAuth2TokenResponse =
+        await this.oauth2Service.getOAuth2Token(payload);
+
+      const oryInfo: OAuth2UserInfoResponse =
+        await this.oauth2Service.decodeORYTokenOAuth2(data.access_token);
+
+      if (!isEmail(oryInfo.email || oryInfo.sub)) {
+        throw new BadRequestException('Email không hợp lệ');
+      }
+
+      const user = await this.findUserByEmail(oryInfo.sub);
+
+      if (user) {
+        if (!user.willSyncFromMezon) {
+          await this.userRepository.update(user.id, {
+            username:
+              oryInfo.display_name ||
+              oryInfo.username ||
+              oryInfo.sub.split('@')[0],
+            avatar: oryInfo.avatar,
+            willSyncFromMezon: true,
+          });
+        }
+        const tokens = await this.generateAccessAndRefreshTokens(user);
+        return tokens;
+      }
+      const newUser = await this.userRepository.create({
+        email: oryInfo.email,
+        username:
+          oryInfo.display_name || oryInfo.username || oryInfo.sub.split('@')[0],
+        avatar: oryInfo.avatar,
+        emailVerified: true,
+        willSyncFromMezon: true,
+      });
+      const tokens = await this.generateAccessAndRefreshTokens(newUser);
+      return tokens;
+    } catch (error) {
+      if (error instanceof BadRequestException) {
+        throw error;
+      }
+      throw new BadRequestException();
+    }
+  }
+
+  async generateAccessAndRefreshTokens(
+    user: User,
+    providedSessionToken?: string,
+  ) {
+    const { id } = user;
+    const { JWT_ACCESS_TOKEN: jwtSecret, JWT_REFRESH_TOKEN: refreshSecret } =
+      config();
+
+    const sessionToken =
+      providedSessionToken ?? crypto.randomBytes(5).toString('hex');
+
+    const expireTime = moment().add(60, 'minutes').toDate();
+    const refreshTokenExpireTime = moment().add(10080, 'minutes').toDate();
+
+    const accessToken = this.jwtService.sign(
+      { id, sessionToken, expireTime },
+      {
+        secret: jwtSecret,
+      },
+    );
+
+    const refreshToken = await this.jwtService.signAsync(
+      { id, sessionToken, expireTime: refreshTokenExpireTime },
+      {
+        secret: refreshSecret,
+      },
+    );
+    return { accessToken, refreshToken };
+  }
+
+  async updateRefreshToken(refreshToken: string) {
+    const payload: JwtPayload = this.jwtService.verify(refreshToken, {
+      secret: config().JWT_REFRESH_TOKEN,
+    });
+
+    const { id } = payload;
+
+    const user = await this.userRepository.findById(id);
+    if (!user) {
+      throw new BadRequestException('Tài khoản không tồn tại');
+    }
+    return await this.userRepository.update(id, { refreshToken });
+  }
+
+  async refreshAccessToken(refreshToken: string, res: Response) {
+    const payload: JwtPayload = this.jwtService.verify(refreshToken, {
+      secret: config().JWT_REFRESH_TOKEN,
+    });
+
+    const { sessionToken, id, expireTime } = payload;
+
+    const user = await this.userRepository.findById(id);
+    if (!user) {
+      throw new BadRequestException('Tài khoản không tồn tại');
+    }
+
+    const now = moment();
+    const expireDate = moment(expireTime);
+
+    if (!expireTime || !expireDate.isValid() || now.isAfter(expireDate)) {
+      res.redirect(
+        `${process.env.URL_CLIENT}/sign-in?message=Token đã hết hạn`,
+      );
+      throw new BadRequestException('Token đã hết hạn');
+    }
+
+    const tokens = await this.generateAccessAndRefreshTokens(
+      user,
+      sessionToken,
+    );
+
+    return tokens;
+  }
+
+  async getProfileFromToken(token: string) {
+    const payload: JwtPayload = this.jwtService.verify(token, {
+      secret: config().JWT_ACCESS_TOKEN,
+    });
+
+    const { id } = payload;
+
+    const user = await this.userRepository.findById(
+      id,
+      [
+        'email',
+        'fullname',
+        'phone',
+        'username',
+        'avatar',
+        'background',
+        'id',
+        'location',
+        'bio',
+        'school',
+        'company',
+        'social',
+        'birthday',
+        'emailVerified',
+        'phoneVerified',
+        'willSyncFromMezon',
+        'createdAt',
+      ],
+      [
+        'followers',
+        'followings',
+        'followRequestsSent',
+        'followRequestsReceived',
+        'stories',
+      ],
+    );
+
+    return { message: 'Lấy thông tin người dùng thành công', user };
+  }
+
+  //basic auth
   private formatPhoneNumber(phone: string): string {
     if (phone.startsWith('0')) {
       return '+84' + phone.substring(1);
@@ -67,7 +252,7 @@ export class AuthService {
     return user;
   }
 
-  async register(userData: CreateAuthDto) {
+  async register(userData: RegisterInput) {
     const token = makeToken();
     const user = await this.userRepository.findOne({
       where: [
@@ -137,28 +322,12 @@ export class AuthService {
       throw new BadRequestException('Vui lòng xác thực email');
     if (password !== user.password)
       throw new BadRequestException('Sai mật khẩu');
-    const newRefreshToken = generateRefreshToken(user.id);
+    const { accessToken, refreshToken } =
+      await this.generateAccessAndRefreshTokens(user);
     await this.userRepository.update(user.id, {
-      refreshToken: newRefreshToken,
-    });
-    const tokenPayload = { id: user.id, role: user.role };
-    const accessToken = await this.jwtService.signAsync(tokenPayload);
-    return { message: 'Đăng nhập thành công', accessToken };
-  }
-
-  async refreshToken(refreshToken: string) {
-    const decoded = jwt.verify(
       refreshToken,
-      process.env.JWT_REFRESH_KEY as string,
-    ) as { id: number };
-    const user = await this.userRepository.findOne({
-      where: {
-        id: decoded.id,
-      },
     });
-    if (!user) throw new BadRequestException('Token không hợp lệ');
-    const newAccessToken = generateAccessToken(decoded.id, user.role);
-    return { message: 'Làm mới token thành công', accessToken: newAccessToken };
+    return { message: 'Đăng nhập thành công', accessToken };
   }
 
   async forgotPassword(email: string) {

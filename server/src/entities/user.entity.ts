@@ -2,6 +2,10 @@ import { Comment } from './comment.entity';
 import { LikeComment } from './like_comment.entity';
 import { LikePost } from './like_post.entity';
 import { Post } from './post.entity';
+import { Follower } from './folower.entity';
+import { FollowRequest } from './follow_request.entity';
+import { Block } from './block.entity';
+import { Story } from './story.entity';
 import {
   Entity,
   PrimaryGeneratedColumn,
@@ -21,17 +25,41 @@ export class User {
   @Column({ type: 'varchar', unique: true, nullable: false })
   email!: string;
 
-  @Column({ type: 'varchar', nullable: false })
+  @Column({ type: 'varchar', nullable: true })
   phone!: string;
 
-  @Column({ type: 'varchar', unique: true, nullable: false })
+  @Column({ type: 'varchar', nullable: false })
   username!: string;
+
+  @Column({ type: 'varchar', nullable: true })
+  password!: string;
 
   @Column({ type: 'text', nullable: true })
   avatar!: string;
 
-  @Column({ type: 'varchar', nullable: false })
+  @Column({ type: 'text', nullable: true })
+  background!: string;
+
+  @Column({ type: 'varchar', nullable: true })
   fullname!: string;
+
+  @Column({ type: 'varchar', nullable: true })
+  location!: string;
+
+  @Column({ type: 'varchar', nullable: true })
+  school!: string;
+
+  @Column({ type: 'varchar', nullable: true })
+  company!: string;
+
+  @Column({ type: 'varchar', nullable: true })
+  social!: string;
+
+  @Column({ type: 'varchar', nullable: true })
+  bio!: string;
+
+  @Column({ type: 'timestamp', nullable: true })
+  birthday!: Date;
 
   @Column({ type: 'boolean', default: false })
   emailVerified!: boolean;
@@ -39,8 +67,8 @@ export class User {
   @Column({ type: 'boolean', default: false })
   phoneVerified!: boolean;
 
-  @Column({ type: 'varchar', nullable: false })
-  password!: string;
+  @Column({ type: 'boolean', default: false })
+  willSyncFromMezon: boolean;
 
   @Column({
     type: 'enum',
@@ -94,4 +122,25 @@ export class User {
 
   @OneToMany(() => LikeComment, (likeComment) => likeComment.user)
   likeComments: LikeComment[];
+
+  @OneToMany(() => Follower, (f) => f.follower)
+  followers: Follower[];
+
+  @OneToMany(() => Follower, (f) => f.following)
+  followings: Follower[];
+
+  @OneToMany(() => FollowRequest, (r) => r.sender)
+  followRequestsSent: FollowRequest[];
+
+  @OneToMany(() => FollowRequest, (r) => r.receiver)
+  followRequestsReceived: FollowRequest[];
+
+  @OneToMany(() => Block, (b) => b.blocker)
+  blocks: Block[];
+
+  @OneToMany(() => Block, (b) => b.blocked)
+  blockedBy: Block[];
+
+  @OneToMany(() => Story, (story) => story.user)
+  stories: Story[];
 }

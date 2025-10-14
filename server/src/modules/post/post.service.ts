@@ -1,6 +1,5 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
-import { CreatePostDto } from './dto/create-post.dto';
-import { UpdatePostDto } from './dto/update-post.dto';
+import { CreatePostInput, UpdatePostInput } from './dto/post.dto';
 import { GenericRepository } from 'repositories/genericRepository';
 import { Post } from 'entities/post.entity';
 import { EntityManager, IsNull, Not } from 'typeorm';
@@ -19,7 +18,7 @@ export class PostService {
 
   async create(
     uid: number,
-    createPostDto: CreatePostDto,
+    createPostDto: CreatePostInput,
     files: Express.Multer.File[],
   ) {
     return await this.postRepository.create({
@@ -48,7 +47,7 @@ export class PostService {
     return { likeCount: post.likes?.length || 0, ...post };
   }
 
-  async update(id: number, updatePostDto: UpdatePostDto) {
+  async update(id: number, updatePostDto: UpdatePostInput) {
     return await this.postRepository.update(id, updatePostDto);
   }
 
