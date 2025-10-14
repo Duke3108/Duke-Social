@@ -2,6 +2,10 @@ import { Comment } from './comment.entity';
 import { LikeComment } from './like_comment.entity';
 import { LikePost } from './like_post.entity';
 import { Post } from './post.entity';
+import { Follower } from './folower.entity';
+import { FollowRequest } from './follow_request.entity';
+import { Block } from './block.entity';
+import { Story } from './story.entity';
 import {
   Entity,
   PrimaryGeneratedColumn,
@@ -24,7 +28,7 @@ export class User {
   @Column({ type: 'varchar', nullable: true })
   phone!: string;
 
-  @Column({ type: 'varchar', unique: true, nullable: false })
+  @Column({ type: 'varchar', nullable: false })
   username!: string;
 
   @Column({ type: 'varchar', nullable: true })
@@ -118,4 +122,25 @@ export class User {
 
   @OneToMany(() => LikeComment, (likeComment) => likeComment.user)
   likeComments: LikeComment[];
+
+  @OneToMany(() => Follower, (f) => f.follower)
+  followers: Follower[];
+
+  @OneToMany(() => Follower, (f) => f.following)
+  followings: Follower[];
+
+  @OneToMany(() => FollowRequest, (r) => r.sender)
+  followRequestsSent: FollowRequest[];
+
+  @OneToMany(() => FollowRequest, (r) => r.receiver)
+  followRequestsReceived: FollowRequest[];
+
+  @OneToMany(() => Block, (b) => b.blocker)
+  blocks: Block[];
+
+  @OneToMany(() => Block, (b) => b.blocked)
+  blockedBy: Block[];
+
+  @OneToMany(() => Story, (story) => story.user)
+  stories: Story[];
 }

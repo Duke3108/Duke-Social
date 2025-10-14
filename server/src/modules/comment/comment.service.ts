@@ -1,10 +1,12 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
-import { CreateCommentDto } from './dto/create-comment.dto';
-import { UpdateCommentDto } from './dto/update-comment.dto';
 import { GenericRepository } from 'repositories/genericRepository';
 import { Comment } from 'entities/comment.entity';
 import { EntityManager, IsNull, Not } from 'typeorm';
 import { LikeComment } from 'entities/like_comment.entity';
+import {
+  CreateCommentInput,
+  UpdateCommentInput,
+} from 'modules/comment/dto/comment.dto';
 
 @Injectable()
 export class CommentService {
@@ -17,7 +19,7 @@ export class CommentService {
   }
 
   async create(
-    createCommentDto: CreateCommentDto,
+    createCommentDto: CreateCommentInput,
     uid: number,
     postId: number,
   ) {
@@ -43,7 +45,7 @@ export class CommentService {
     return { likeCount: comment.likes?.length || 0, ...comment };
   }
 
-  async update(id: number, updateCommentDto: UpdateCommentDto) {
+  async update(id: number, updateCommentDto: UpdateCommentInput) {
     return await this.commentRepository.update(id, updateCommentDto);
   }
 

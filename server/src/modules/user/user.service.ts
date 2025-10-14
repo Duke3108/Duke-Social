@@ -1,21 +1,15 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
-import { CreateUserDto } from './dto/create-user.dto';
-import { UpdateUserDto } from './dto/update-user.dto';
 import { EntityManager, IsNull, Not } from 'typeorm';
-
 import { GenericRepository } from 'repositories/genericRepository';
 import brcypt from 'bcryptjs';
 import { User } from 'entities/user.entity';
+import { CreateUserInput, UpdateUserInput } from 'modules/user/dto/user.dto';
 
 @Injectable()
 export class UserService {
   private readonly userRepository: GenericRepository<User>;
 
-  constructor(
-    // @InjectRepository(User)
-    // private userRepository: Repository<User>,
-    manager: EntityManager,
-  ) {
+  constructor(manager: EntityManager) {
     this.userRepository = new GenericRepository(User, manager);
   }
 
@@ -56,7 +50,7 @@ export class UserService {
   }
 
   async createUser(
-    userData: CreateUserDto,
+    userData: CreateUserInput,
     req: { user: { id: number; role: string } },
   ) {
     if (req.user.role !== '3108') {
@@ -74,10 +68,10 @@ export class UserService {
     });
   }
 
-  async updateProfile(id: number, userData: UpdateUserDto) {
+  async updateProfile(id: number, userData: UpdateUserInput) {
     const user = await this.userRepository.findById(id);
     if (!user) throw new BadRequestException('Tài khoản không tồn tại');
-    const safeData: UpdateUserDto = { ...userData };
+    const safeData: UpdateUserInput = { ...userData };
     if (user.emailVerified && 'email' in safeData) {
       delete safeData.email;
       throw new BadRequestException('Email đã xác minh');
@@ -89,10 +83,10 @@ export class UserService {
     return await this.userRepository.update(id, safeData);
   }
 
-  async updateUser(id: number, userData: UpdateUserDto) {
+  async updateUser(id: number, userData: UpdateUserInput) {
     const user = await this.userRepository.findById(id);
     if (!user) throw new BadRequestException('Tài khoản không tồn tại');
-    const safeData: UpdateUserDto = { ...userData };
+    const safeData: UpdateUserInput = { ...userData };
     if (user.emailVerified && 'email' in safeData) {
       delete safeData.email;
       throw new BadRequestException('Email đã xác minh');

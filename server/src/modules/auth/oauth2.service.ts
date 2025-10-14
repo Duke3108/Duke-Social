@@ -1,6 +1,6 @@
 import config from 'config/env.config';
 import { Injectable } from '@nestjs/common';
-import { OAuth2Request } from './dto/request';
+import { OAuth2RequestInput } from 'modules/auth/dto/request';
 
 @Injectable()
 export class OAuth2Service {
@@ -30,7 +30,7 @@ export class OAuth2Service {
     return await response.json();
   }
 
-  async getOAuth2Token(payload: OAuth2Request) {
+  async getOAuth2Token(payload: OAuth2RequestInput) {
     const body = {
       grant_type: 'authorization_code',
       ...payload,

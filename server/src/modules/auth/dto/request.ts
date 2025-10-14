@@ -1,38 +1,18 @@
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsEmail, IsNotEmpty, IsOptional, IsString } from 'class-validator';
+import z from 'zod';
 
-export class OAuth2Request {
-  @ApiProperty()
-  @IsString()
-  @IsNotEmpty()
-  code: string;
+// OAuth2Request DTO
+export const OAuth2RequestDto = z.object({
+  code: z.string().min(1, { message: 'Code không được để trống' }),
+  scope: z.string().optional().default(''),
+  state: z.string().optional(),
+});
 
-  @ApiProperty()
-  @IsOptional()
-  @IsString()
-  scope: string;
+// RefreshToken DTO
+export const RefreshTokenDto = z.object({
+  refreshToken: z
+    .string()
+    .min(1, { message: 'Refresh token không được để trống' }),
+});
 
-  @ApiPropertyOptional()
-  @IsOptional()
-  @IsString()
-  state?: string;
-}
-
-export class RefreshTokenDto {
-  @ApiProperty()
-  @IsNotEmpty()
-  @IsString()
-  refreshToken: string;
-}
-
-export class BasicAuthRequest {
-  @ApiProperty({ example: 'admin@example.com' })
-  @IsNotEmpty()
-  @IsEmail()
-  email: string;
-
-  @ApiProperty()
-  @IsNotEmpty()
-  @IsString()
-  password: string;
-}
+export type OAuth2RequestInput = z.infer<typeof OAuth2RequestDto>;
+export type RefreshTokenInput = z.infer<typeof RefreshTokenDto>;

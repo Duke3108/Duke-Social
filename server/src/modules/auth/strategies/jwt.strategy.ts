@@ -2,6 +2,7 @@ import { ExtractJwt, Strategy } from 'passport-jwt';
 import { PassportStrategy } from '@nestjs/passport';
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import config from 'config/env.config';
 
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy) {
@@ -9,11 +10,11 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     super({
       jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
       ignoreExpiration: false,
-      secretOrKey: configService.get<string>('JWT_ACCESS_KEY') as string,
+      secretOrKey: config().JWT_ACCESS_TOKEN,
     });
   }
 
-  validate(payload: { id: number; role: string }) {
-    return { id: payload.id, role: payload.role };
+  validate(payload: { id: number }) {
+    return { id: payload.id };
   }
 }

@@ -27,7 +27,7 @@ import { OAuth2Service } from 'modules/auth/oauth2.service';
     PassportModule,
     JwtModule.register({
       global: true,
-      secret: process.env.JWT_ACCESS_KEY,
+      secret: process.env.JWT_ACCESS_TOKEN,
       signOptions: { expiresIn: '1d' },
     }),
   ],
