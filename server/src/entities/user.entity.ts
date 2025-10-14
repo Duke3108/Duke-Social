@@ -21,17 +21,41 @@ export class User {
   @Column({ type: 'varchar', unique: true, nullable: false })
   email!: string;
 
-  @Column({ type: 'varchar', nullable: false })
+  @Column({ type: 'varchar', nullable: true })
   phone!: string;
 
   @Column({ type: 'varchar', unique: true, nullable: false })
   username!: string;
 
+  @Column({ type: 'varchar', nullable: true })
+  password!: string;
+
   @Column({ type: 'text', nullable: true })
   avatar!: string;
 
-  @Column({ type: 'varchar', nullable: false })
+  @Column({ type: 'text', nullable: true })
+  background!: string;
+
+  @Column({ type: 'varchar', nullable: true })
   fullname!: string;
+
+  @Column({ type: 'varchar', nullable: true })
+  location!: string;
+
+  @Column({ type: 'varchar', nullable: true })
+  school!: string;
+
+  @Column({ type: 'varchar', nullable: true })
+  company!: string;
+
+  @Column({ type: 'varchar', nullable: true })
+  social!: string;
+
+  @Column({ type: 'varchar', nullable: true })
+  bio!: string;
+
+  @Column({ type: 'timestamp', nullable: true })
+  birthday!: Date;
 
   @Column({ type: 'boolean', default: false })
   emailVerified!: boolean;
@@ -39,8 +63,8 @@ export class User {
   @Column({ type: 'boolean', default: false })
   phoneVerified!: boolean;
 
-  @Column({ type: 'varchar', nullable: false })
-  password!: string;
+  @Column({ type: 'boolean', default: false })
+  willSyncFromMezon: boolean;
 
   @Column({
     type: 'enum',
