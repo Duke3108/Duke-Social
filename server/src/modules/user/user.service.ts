@@ -107,7 +107,7 @@ export class UserService {
       throw new BadRequestException('Bạn không có quyền chặn người dùng');
     }
     if (id === req.user.id) {
-      throw new BadRequestException('Bạn không thể xóa chính mình');
+      throw new BadRequestException('Bạn không thể chặn chính mình');
     }
     const user = await this.userRepository.getRepository().findOne({
       where: { id },

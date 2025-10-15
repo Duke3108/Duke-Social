@@ -25,7 +25,7 @@ import { OAuth2RequestInput } from 'modules/auth/dto/request';
 
 @Injectable()
 export class AuthService {
-  private readonly userRepository: GenericRepository<User>;
+  public userRepository: GenericRepository<User>;
   constructor(
     manager: EntityManager,
     private readonly jwtService: JwtService,
